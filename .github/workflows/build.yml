@@ -1,5 +1,5 @@
 
-name: RoKast Build
+name: RoKast Android Build
 
 on:
   push:
@@ -13,8 +13,8 @@ permissions:
   contents: read
 
 jobs:
-  build-android:
-    name: Build Android APK
+  build:
+    name: Build RoKast Android
     runs-on: ubuntu-latest
 
     steps:
@@ -26,42 +26,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+      - name: Grant execute permission
+        run: chmod +x ./gradlew
 
       - name: Build Debug APK
-        working-directory: android
-        run: gradle assembleDebug
+        run: ./gradlew assembleDebug
 
-      - name: Upload Android APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: RoKast-Android-APK
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-
-  build-roku:
-    name: Build Roku ZIP
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Create Roku package
-        run: |
-          cd roku
-          zip -r ../RoKast-Roku.zip manifest source components images
-
-      - name: Upload Roku ZIP
-        uses: actions/upload-artifact@v4
-        with:
-          name: RoKast-Roku
-          path: RoKast-Roku.zip
-          if-no-files-found: error
+          retention-days: 30
