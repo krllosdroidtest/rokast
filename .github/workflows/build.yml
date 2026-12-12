@@ -1,51 +1,31 @@
 
-name: RoKast Android Build
+      - name: Locate Gradle Wrapper
+        shell: bash
+        run: |
+          WRAPPER=$(find . -type f -name gradlew \
+            -not -path '*/.gradle/*' | head -n 1)
 
-on:
-  push:
-    branches:
-      - main
-      - master
-  pull_request:
-  workflow_dispatch:
+          if [ -z "$WRAPPER" ]; then
+            echo "ERRO: arquivo gradlew não encontrado."
+            echo "Estrutura do repositório:"
+            find . -maxdepth 4 -type f | sort | head -200
+            exit 1
+          fi
 
-permissions:
-  contents: read
-
-jobs:
-  build:
-    name: Build RoKast Android
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: gradle
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-
-      - name: Accept Android licenses
-        run: yes | sdkmanager --licenses || true
-
-      - name: Grant execute permission
-        run: chmod +x ./gradlew
+          echo "Gradle Wrapper encontrado: $WRAPPER"
+          echo "GRADLE_DIR=$(dirname "$WRAPPER")" >> "$GITHUB_ENV"
 
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        shell: bash
+        run: |
+          chmod +x "$GRADLE_DIR/gradlew"
+          cd "$GRADLE_DIR"
+          ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: RoKast-Android-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: "**/build/outputs/apk/debug/*.apk"
           if-no-files-found: error
           retention-days: 30
