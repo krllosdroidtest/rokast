@@ -209,7 +209,7 @@ class RoKastServer(private val context: Context) : NanoHTTPD(8765) {
             response.addHeader("contentFeatures.dlna.org", "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000")
             response
         } catch (e: Exception) {
-            newFixedLengthResponse(Response.Status.BAD_GATEWAY, "text/plain", "Unable to proxy media: ${e.message}")
+            newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "text/plain", "Unable to proxy media: ${e.message}")
         }
     }
 
