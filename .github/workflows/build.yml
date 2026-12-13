@@ -20,93 +20,68 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # Baixar o código do repositório
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # Configurar Java 17
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
 
-      # Configurar Android SDK
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
 
-      # Aceitar licenças do Android SDK
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Verify Android project
+        run: |
+          if [ ! -f android/settings.gradle.kts ]; then
+            echo "Erro: android/settings.gradle.kts não encontrado."
+            exit 1
+          fi
+
+          if [ ! -f android/app/build.gradle.kts ]; then
+            echo "Erro: android/app/build.gradle.kts não encontrado."
+            exit 1
+          fi
+
+      - name: Generate Gradle Wrapper
+        working-directory: android
+        run: |
+          gradle wrapper --gradle-version 8.10.2
+          chmod +x gradlew
+
       - name: Accept Android SDK licenses
         run: |
           yes | sdkmanager --licenses > /dev/null || true
 
-      # Encontrar automaticamente o Gradle Wrapper
-      - name: Locate Gradle Wrapper
-        shell: bash
-        run: |
-          WRAPPER=$(find . -type f -name gradlew \
-            -not -path '*/.gradle/*' | head -n 1)
-
-          if [ -z "$WRAPPER" ]; then
-            echo "ERRO: gradlew não encontrado!"
-            echo "Estrutura do repositório:"
-            find . -maxdepth 5 -type f | sort | head -200
-            exit 1
-          fi
-
-          GRADLE_DIR=$(dirname "$WRAPPER")
-
-          echo "Gradle Wrapper encontrado em: $GRADLE_DIR"
-          echo "GRADLE_DIR=$GRADLE_DIR" >> "$GITHUB_ENV"
-
-      # Verificar estrutura do projeto
-      - name: Check Android project
-        shell: bash
-        run: |
-          echo "Diretório do projeto: $GRADLE_DIR"
-          ls -la "$GRADLE_DIR"
-
-          if [ ! -f "$GRADLE_DIR/settings.gradle" ] && \
-             [ ! -f "$GRADLE_DIR/settings.gradle.kts" ]; then
-            echo "AVISO: settings.gradle não encontrado."
-          fi
-
-      # Dar permissão de execução ao Gradle
-      - name: Grant Gradle permissions
-        run: |
-          chmod +x "$GRADLE_DIR/gradlew"
-
-      # Compilar aplicativo Android
       - name: Build Debug APK
-        shell: bash
+        working-directory: android
         run: |
-          cd "$GRADLE_DIR"
           ./gradlew assembleDebug --stacktrace
 
-      # Localizar APK gerado
-      - name: Find generated APK
-        shell: bash
+      - name: Verify APK
         run: |
-          APK=$(find "$GRADLE_DIR" -type f \
-            -path '*/build/outputs/apk/debug/*.apk' \
-            | head -n 1)
+          APK=$(find android/app/build/outputs/apk/debug \
+            -type f -name '*.apk' | head -n 1)
 
           if [ -z "$APK" ]; then
-            echo "ERRO: nenhum APK foi gerado!"
+            echo "Erro: APK não foi gerado."
             exit 1
           fi
 
-          echo "APK encontrado: $APK"
-          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+          echo "APK gerado: $APK"
 
-      # Disponibilizar APK para download
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: RoKast-Android-APK
-          path: ${{ env.APK_PATH }}
+          path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
